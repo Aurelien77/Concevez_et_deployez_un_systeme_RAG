@@ -49,3 +49,8 @@ Thumbs.db
 
 # Logs
 *.log
+
+
+# Données et index (décommente selon tes besoins)
+data/
+# vector_db/

@@ -39,7 +39,6 @@ print("Chargement de l'index FAISS...")
 vectorstore = load_vectorstore(index_path="vector_db/faiss_index")
 retriever = vectorstore.as_retriever(search_kwargs={"k": 4})
 
-# Une seule déclaration, avec base_url
 llm = Ollama(
     model="gemma2:2b",
     temperature=0.2,
@@ -72,6 +71,49 @@ def get_rag_chain():
 
 rag_chain = get_rag_chain()
 print("API prête.")
+
+# --- Messages simples (pas de recherche RAG) ---
+MESSAGES_SIMPLES = {
+    "bonjour": "Bonjour ! Je suis l'assistant de Puls-Events. Comment puis-je vous aider à trouver un événement culturel ?",
+    "bonsoir": "Bonsoir ! Que recherchez-vous comme événement ?",
+    "salut": "Salut ! Comment puis-je vous aider ?",
+    "hello": "Hello ! What cultural event are you looking for?",
+    "hey": "Hey ! Que puis-je faire pour vous ?",
+    "au revoir": "Au revoir ! À bientôt sur Puls-Events.",
+    "aurevoir": "Au revoir ! N'hésitez pas à revenir.",
+    "bye": "Bye ! See you soon.",
+    "à plus": "À plus !",
+    "a plus": "À plus !",
+    "merci": "De rien ! N'hésitez pas si vous avez d'autres questions.",
+    "merci beaucoup": "Avec plaisir !",
+    "thanks": "You're welcome!",
+    "ok": "D'accord. Que souhaitez-vous rechercher ?",
+    "d'accord": "Très bien. Quelle est votre demande ?",
+    "oui": "Que puis-je faire pour vous ?",
+    "non": "Pas de problème. Comment puis-je vous aider ?",
+    "ça va": "Ça va bien, merci ! Et vous, vous cherchez un événement ?",
+    "ca va": "Ça va bien, merci ! Que recherchez-vous ?",
+}
+
+def est_message_simple(message: str) -> tuple[bool, str]:
+    """Retourne (True, réponse) si le message est simple, sinon (False, '')."""
+    msg = message.lower().strip()
+    # Nettoyage de la ponctuation
+    for char in "!?.,;:":
+        msg = msg.replace(char, "")
+    msg = msg.strip()
+
+    # Correspondance exacte
+    if msg in MESSAGES_SIMPLES:
+        return True, MESSAGES_SIMPLES[msg]
+
+    # Correspondance partielle pour les phrases courtes
+    if len(msg.split()) <= 3:
+        for key, reponse in MESSAGES_SIMPLES.items():
+            if key in msg:
+                return True, reponse
+
+    return False, ""
 
 # --- Modèles ---
 class QuestionRequest(BaseModel):
@@ -142,6 +184,13 @@ def root():
 def ask_question(request: QuestionRequest):
     if not request.question or not request.question.strip():
         raise HTTPException(status_code=400, detail="La question ne peut pas être vide")
+
+    # Vérification des messages simples (pas de recherche RAG)
+    est_simple, reponse_simple = est_message_simple(request.question)
+    if est_simple:
+        return AnswerResponse(question=request.question, reponse=reponse_simple)
+
+    # Sinon, on lance le RAG
     reponse = rag_chain.invoke(request.question)
     return AnswerResponse(question=request.question, reponse=reponse)
 

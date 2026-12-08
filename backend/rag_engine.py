@@ -1,24 +1,29 @@
+import os
 import pandas as pd
+from dotenv import load_dotenv
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_community.embeddings import HuggingFaceEmbeddings
+from langchain_mistralai import MistralAIEmbeddings
 from langchain_community.vectorstores import FAISS
 from typing import Callable, Optional
+
+# Charger le .env depuis le dossier backend
+load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
 
 def rebuild_index(
     json_path: str = "data/evenements_preprocessed.json",
     index_path: str = "vector_db/faiss_index",
     progress_callback: Optional[Callable[[int, str], None]] = None,
-    batch_size: int = 500
+    batch_size: int = 100   # plus petit pour éviter les timeouts Mistral
 ):
-    """
-    Reconstruit l'index FAISS avec suivi de progression.
-    progress_callback(progress: int, message: str)
-    """
     def update(progress: int, message: str):
         if progress_callback:
             progress_callback(progress, message)
         print(f"[{progress}%] {message}")
+
+    api_key = os.getenv("MISTRAL_API_KEY")
+    if not api_key:
+        raise ValueError("Clé API Mistral manquante dans le fichier .env")
 
     update(5, "Chargement des données...")
     df = pd.read_json(json_path)
@@ -46,13 +51,12 @@ def rebuild_index(
     total_chunks = len(chunks)
     update(20, f"{total_chunks} chunks créés")
 
-    update(25, "Chargement du modèle d'embedding...")
-    embeddings = HuggingFaceEmbeddings(
-        model_name="sentence-transformers/all-MiniLM-L6-v2",
-        model_kwargs={"device": "cpu"}
+    update(25, "Chargement du modèle d'embedding Mistral...")
+    embeddings = MistralAIEmbeddings(
+        model="mistral-embed",
+        mistral_api_key=api_key
     )
 
-    # Création de l'index par lots
     update(30, "Début de la vectorisation...")
     vectorstore = None
     num_batches = (total_chunks + batch_size - 1) // batch_size
@@ -66,7 +70,6 @@ def rebuild_index(
         else:
             vectorstore.add_documents(batch)
 
-        # Progression de 30% à 90%
         progress = 30 + int(60 * batch_num / num_batches)
         update(progress, f"Vectorisation : {batch_num}/{num_batches} lots ({i + len(batch)}/{total_chunks} chunks)")
 
@@ -78,10 +81,10 @@ def rebuild_index(
 
 
 def load_vectorstore(index_path: str = "vector_db/faiss_index"):
-    """Charge un index FAISS existant."""
-    embeddings = HuggingFaceEmbeddings(
-        model_name="sentence-transformers/all-MiniLM-L6-v2",
-        model_kwargs={"device": "cpu"}
+    api_key = os.getenv("MISTRAL_API_KEY")
+    embeddings = MistralAIEmbeddings(
+        model="mistral-embed",
+        mistral_api_key=api_key
     )
     return FAISS.load_local(
         index_path,

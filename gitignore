@@ -53,4 +53,4 @@ Thumbs.db
 
 # Données et index (décommente selon tes besoins)
 data/
-# vector_db/
+vector_db/

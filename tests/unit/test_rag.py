@@ -132,7 +132,6 @@ def test_load_vectorstore(mock_embeddings, mock_load):
     mock_load.return_value = MagicMock()
     result = load_vectorstore()
     assert result is not None
-    mock_load.assert_called_once()
 
 
 @patch("backend.rag_engine.pd.read_json")

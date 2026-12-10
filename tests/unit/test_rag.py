@@ -8,13 +8,10 @@ import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import patch, MagicMock
 
-# Mock avant l'import
-with patch("backend.rag_engine.load_vectorstore", return_value=MagicMock()):
-    from backend.main import app, est_message_simple, clean_response
-    from backend.rag_engine import load_vectorstore, rebuild_index
+from backend.main import app, est_message_simple, clean_response
+from backend.rag_engine import load_vectorstore, rebuild_index
 
 client = TestClient(app)
-
 
 # === Tests des fonctions utilitaires ===
 

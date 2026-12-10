@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Puls-Events • Assistant RAG</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div class="bg-grid"></div>
+  <div class="container">
+    <header>
+      <div class="logo">
+        <span class="logo-icon">◈</span>
+        <h1>PULS<span>EVENTS</span></h1>
+      </div>
+      <p class="subtitle">Assistant culturel intelligent</p>
+    </header>
+
+    <main>
+      <div class="chat-window" id="chatWindow">
+        <div class="message bot">
+          <div class="avatar">AI</div>
+          <div class="bubble">
+            Bonjour. Je suis votre assistant Puls-Events.<br>
+            Posez-moi une question sur les événements culturels.
+          </div>
+        </div>
+      </div>
+
+      <form id="chatForm" class="input-area">
+        <input
+          type="text"
+          id="questionInput"
+          placeholder="Ex : Quels concerts de jazz prochainement?"
+          autocomplete="off"
+          required
+        />
+        <button type="submit" id="sendBtn">
+          <span>Envoyer</span>
+          <svg viewBox="0 0 24 24" width="18" height="18">
+            <path fill="currentColor" d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+          </svg>
+        </button>
+      </form>
+    </main>
+
+    <footer>
+      <span class="status" id="status">● Connecté</span>
+    </footer>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

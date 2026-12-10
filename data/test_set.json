@@ -1,0 +1,17 @@
+[
+  {
+    "question": "Quels concerts de jazz prochainement ?",
+    "expected_keywords": ["jazz", "Montpellier", "concert"],
+    "expected_answer_contains": ["Montpellier"]
+  },
+  {
+    "question": "Y a-t-il des événements culturels pour enfants à Rennes ?",
+    "expected_keywords": ["enfants", "Rennes", "famille"],
+    "expected_answer_contains": ["Rennes"]
+  },
+  {
+    "question": "Bonjour",
+    "expected_keywords": [],
+    "is_simple_message": true
+  }
+]

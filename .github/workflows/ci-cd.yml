@@ -46,7 +46,9 @@ jobs:
       - name: Install minimal dependencies for tests
         run: |
           python -m pip install --upgrade pip
-          pip install fastapi uvicorn httpx pytest pytest-cov
+          pip install fastapi uvicorn httpx pytest pytest-cov \
+            langchain-community langchain-core langchain-mistralai \
+            sentence-transformers faiss-cpu python-dotenv pandas
       - name: Run tests with coverage
         env:
           PYTHONPATH: .

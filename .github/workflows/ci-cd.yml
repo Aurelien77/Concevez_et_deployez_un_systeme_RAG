@@ -9,6 +9,12 @@ on:
 env:
   REGISTRY: ghcr.io
 
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+  packages: write
+
 jobs:
   read-config:
     runs-on: ubuntu-latest
@@ -29,6 +35,9 @@ jobs:
     needs: read-config
     if: needs.read-config.outputs.backend == 'true' && github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
+    permissions:
+      checks: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -77,6 +86,9 @@ jobs:
     needs: read-config
     if: needs.read-config.outputs.frontend == 'true' && github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
+    permissions:
+      checks: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
       - name: Install test dependencies

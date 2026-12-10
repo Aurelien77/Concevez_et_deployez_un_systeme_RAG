@@ -1,4 +1,3 @@
-# tests/unit/test_rag.py
 import sys
 from pathlib import Path
 
@@ -9,8 +8,11 @@ import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import patch, MagicMock
 
-from backend.main import app, est_message_simple, clean_response
-from backend.rag_engine import load_vectorstore, rebuild_index
+# Mock de l'index avant l'import de main
+with patch("backend.rag_engine.load_vectorstore") as mock_load:
+    mock_load.return_value = MagicMock()
+    from backend.main import app, est_message_simple, clean_response
+    from backend.rag_engine import load_vectorstore, rebuild_index
 
 client = TestClient(app)
 
@@ -76,7 +78,6 @@ def test_ask_question_normale(mock_get_chain):
     mock_chain.invoke.return_value = "Il y a un concert de jazz à Paris le 15 décembre."
     mock_get_chain.return_value = mock_chain
 
-    # Recharge la chaîne
     import backend.main as main_module
     main_module.rag_chain = mock_chain
 
@@ -174,7 +175,6 @@ def test_debug_retrieval(mock_retriever):
     mock_doc.page_content = "Contenu du document"
     mock_doc.metadata = {"titre": "Test"}
     
-    # On remplace complètement le retriever
     mock_retriever.invoke = MagicMock(return_value=[mock_doc])
 
     response = client.get("/debug/concert jazz")

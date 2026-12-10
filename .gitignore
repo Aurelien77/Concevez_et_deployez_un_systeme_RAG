@@ -1,3 +1,34 @@
+Add-Content .gitignore @"
 
-vector_db/faiss_index/*.faiss
-vector_db/faiss_index/*.pkl
+# Environnement virtuel
+.venv/
+env/
+venv/
+
+# Cache Python
+__pycache__/
+*.py[cod]
+*.pyc
+
+# Couverture
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Index de test
+fake_index/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Secrets
+.env
+.env.local
+
+# Jupyter
+.ipynb_checkpoints/
+"@
+vector_db/

@@ -34,15 +34,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install dependencies
+      - name: Install minimal dependencies for tests
         run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then
-            pip install -r requirements.txt
-          elif [ -f API/requirements.txt ]; then
-            pip install -r API/requirements.txt
-          fi
-          pip install pytest pytest-cov httpx
+          pip install fastapi uvicorn httpx pytest
+          # Les autres dépendances (langchain, faiss, torch…) sont mockées
       - name: Run tests
         env:
           PYTHONPATH: .
@@ -64,10 +60,10 @@ jobs:
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pytest
+          pip install pytest pytest-cov
       - name: Run frontend tests
         run: |
-          pytest tests/frontend/ -v --junitxml=frontend-test-results.xml
+          pytest tests/frontend/ -v --junitxml=frontend-test-results.xml -o addopts=""
       - name: Upload frontend test results
         if: always()
         uses: actions/upload-artifact@v4

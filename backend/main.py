@@ -2,7 +2,7 @@ from fastapi import FastAPI, Header, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from langchain_community.llms import Ollama
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnablePassthrough
@@ -12,7 +12,11 @@ import threading
 import os
 import re
 
-app = FastAPI(title="API RAG Puls-Events", version="1.0")
+app = FastAPI(
+    title="API RAG Puls-Events",
+    version="1.0",
+    description="Assistant culturel intelligent basé sur RAG (FAISS + Ollama)",
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -28,7 +32,7 @@ if os.path.exists(frontend_path):
     app.mount("/static", StaticFiles(directory=frontend_path), name="static")
 
 REBUILD_API_KEY = "changeme"
-SCORE_THRESHOLD = 0.2
+SCORE_THRESHOLD = 0.1
 MAX_RESPONSE_LENGTH = 350
 
 rebuild_status = {
@@ -39,10 +43,10 @@ rebuild_status = {
 }
 status_lock = threading.Lock()
 
-# === Chargement RAG (robuste pour les tests) ===
+# === Chargement RAG ===
 print("Chargement de l'index FAISS...")
 try:
-    vectorstore = load_vectorstore(index_path="vector_db/faiss_index")
+    vectorstore = load_vectorstore(index_path="./vector_db/faiss_index")
     retriever = vectorstore.as_retriever(
         search_type="similarity_score_threshold",
         search_kwargs={"k": 3, "score_threshold": SCORE_THRESHOLD}
@@ -111,6 +115,9 @@ MESSAGES_SIMPLES = {
     "cool": "Content de l'entendre ! Que puis-je faire pour vous ?",
     "super": "Super ! Que recherchez-vous ?",
     "parfait": "Parfait. Que puis-je faire pour vous ?",
+    "test": "Oui ?  Que puis-je faire pour vous ?", 
+    "Test": "Oui ?  Que puis-je faire pour vous ?", 
+ 
 }
 
 def est_message_simple(message: str) -> tuple[bool, str]:
@@ -164,13 +171,50 @@ def clean_response(text: str) -> str:
 
     return result
 
+def build_search_logs(question: str, docs_with_scores) -> list[str]:
+    logs = []
+    logs.append(f"Question : {question}")
+    logs.append(f"Seuil de score : {SCORE_THRESHOLD}")
+    logs.append(f"Documents trouvés : {len(docs_with_scores)}")
+
+    if not docs_with_scores:
+        logs.append("Aucun document au-dessus du seuil.")
+        return logs
+
+    for i, (doc, score) in enumerate(docs_with_scores, 1):
+        titre = doc.metadata.get("titre", "Sans titre")
+        ville = doc.metadata.get("ville", "")
+        extrait = doc.page_content[:140].replace("\n", " ")
+        logs.append(f"[{i}] {titre} ({ville}) — score: {score:.3f}")
+        logs.append(f"    → {extrait}...")
+
+    return logs
+
 # === Modèles ===
 class QuestionRequest(BaseModel):
-    question: str
+    question: str = Field(
+        ...,
+        example="Quels concerts de jazz à Paris prochainement ?",
+        description="Question posée à l'assistant culturel"
+    )
 
 class AnswerResponse(BaseModel):
     question: str
     reponse: str
+    logs: list[str] = Field(default_factory=list, description="Logs de recherche vectorielle")
+
+    class Config:
+        json_schema_extra = {
+            "example": {
+                "question": "concerts jazz Paris",
+                "reponse": "Voici les concerts de jazz trouvés à Paris...",
+                "logs": [
+                    "Question : concerts jazz Paris",
+                    "Documents trouvés : 2",
+                    "[1] Jazz Festival Paris — score: 0.87"
+                ]
+            }
+        }
 
 class RebuildStatus(BaseModel):
     running: bool
@@ -226,8 +270,9 @@ def run_rebuild():
             })
 
 # === Endpoints de debug ===
-@app.get("/debug/{question:path}")
+@app.get("/debug/{question:path}", tags=["Debug"])
 def debug_retrieval(question: str):
+    """Affiche les documents retournés par le retriever pour une question donnée."""
     if retriever is None:
         return {"erreur": "Retriever non initialisé"}
     docs = retriever.invoke(question)
@@ -244,8 +289,9 @@ def debug_retrieval(question: str):
         ]
     }
 
-@app.get("/debug-raw/{question:path}")
+@app.get("/debug-raw/{question:path}", tags=["Debug"])
 def debug_raw(question: str):
+    """Affiche la réponse brute du LLM et la version nettoyée."""
     if rag_chain is None:
         return {"erreur": "Chaîne RAG non initialisée"}
     try:
@@ -260,14 +306,21 @@ def debug_raw(question: str):
         return {"erreur": str(e)}
 
 # === Endpoints principaux ===
-@app.get("/")
+@app.get("/", tags=["Root"])
 def root():
+    """Sert la page frontend ou un message de statut."""
     index_file = os.path.join(frontend_path, "index.html")
     if os.path.exists(index_file):
         return FileResponse(index_file)
     return {"message": "API RAG Puls-Events"}
 
-@app.post("/ask", response_model=AnswerResponse)
+@app.post(
+    "/ask",
+    response_model=AnswerResponse,
+    summary="Poser une question à l'assistant",
+    description="Détecte les messages simples ou lance une recherche RAG + génération via Ollama. Retourne la réponse nettoyée et les logs de recherche.",
+    tags=["Chat"]
+)
 def ask_question(request: QuestionRequest):
     if not request.question or not request.question.strip():
         raise HTTPException(status_code=400, detail="La question ne peut pas être vide")
@@ -276,22 +329,53 @@ def ask_question(request: QuestionRequest):
 
     est_simple, reponse_simple = est_message_simple(question)
     if est_simple:
-        return AnswerResponse(question=question, reponse=reponse_simple)
+        return AnswerResponse(
+            question=question,
+            reponse=reponse_simple,
+            logs=["Message simple détecté — pas de recherche."]
+        )
 
-    if rag_chain is None:
-        return AnswerResponse(question=question, reponse="Je n'ai pas trouvé d'événement correspondant.")
+    if rag_chain is None or vectorstore is None:
+        return AnswerResponse(
+            question=question,
+            reponse="Je n'ai pas trouvé d'événement correspondant.",
+            logs=["Vectorstore non disponible."]
+        )
 
     try:
-        raw_response = rag_chain.invoke(question)
+        # Récupération des documents AVEC scores
+        docs_with_scores = vectorstore.similarity_search_with_score(
+            question,
+            k=5
+        )
+
+        # Filtrage selon le seuil
+        docs_with_scores = [
+            (doc, score) for doc, score in docs_with_scores
+            if score >= SCORE_THRESHOLD
+        ][:3]  # on garde au maximum 3 documents
+
+        search_logs = build_search_logs(question, docs_with_scores)
+
+        # Construction du contexte à partir des documents filtrés
+        docs = [doc for doc, _ in docs_with_scores]
+        context = format_docs(docs)
+
+        # Appel direct du LLM avec le contexte (évite un second appel au retriever)
+        raw_response = llm.invoke(
+            prompt.format(context=context, question=question)
+        )
         reponse = clean_response(raw_response)
+
     except Exception as e:
         print(f"Erreur RAG : {e}")
         reponse = "Je n'ai pas trouvé d'événement correspondant."
+        search_logs = [f"Erreur pendant la recherche : {str(e)}"]
 
-    return AnswerResponse(question=question, reponse=reponse)
-
-@app.post("/rebuild")
+    return AnswerResponse(question=question, reponse=reponse, logs=search_logs)
+@app.post("/rebuild", tags=["Admin"])
 def rebuild(background_tasks: BackgroundTasks, x_api_key: str = Header(None)):
+    """Lance la reconstruction de l'index FAISS (nécessite une clé API)."""
     if x_api_key != REBUILD_API_KEY:
         raise HTTPException(status_code=403, detail="Clé API invalide")
     if rebuild_status["running"]:
@@ -300,7 +384,40 @@ def rebuild(background_tasks: BackgroundTasks, x_api_key: str = Header(None)):
     background_tasks.add_task(run_rebuild)
     return {"status": "Rebuild démarré", "message": "Consultez GET /rebuild/status"}
 
-@app.get("/rebuild/status", response_model=RebuildStatus)
+@app.get("/rebuild/status", response_model=RebuildStatus, tags=["Admin"])
 def get_rebuild_status():
+    """Retourne l'état actuel de la reconstruction de l'index."""
     with status_lock:
         return RebuildStatus(**rebuild_status)
+
+@app.get("/metadata", tags=["Monitoring"])
+def get_metadata():
+    """
+    Métadonnées techniques de l'API et de l'index.
+    Utile pour le monitoring et la documentation.
+    """
+    nb_docs = 0
+    if vectorstore is not None:
+        try:
+            nb_docs = vectorstore.index.ntotal
+        except Exception:
+            nb_docs = "inconnu"
+
+    return {
+        "api_version": "1.0",
+        "modele_llm": "gemma2:9b",
+        "modele_embedding": "mistral-embed",
+        "score_threshold": SCORE_THRESHOLD,
+        "k": 3,
+        "nb_documents_indexes": nb_docs,
+        "index_path": "./vector_db/faiss_index",
+        "ollama_url": "http://ollama:11434",
+        "endpoints": [
+            "/ask",
+            "/rebuild",
+            "/rebuild/status",
+            "/debug/{question}",
+            "/debug-raw/{question}",
+            "/metadata"
+        ]
+    }

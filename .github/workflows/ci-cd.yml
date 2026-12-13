@@ -124,7 +124,7 @@ jobs:
       - name: Create application archive
         run: |
           mkdir -p artifact
-          cp -r API/ artifact/
+          cp -r backend/ artifact/ 2>/dev/null || true
           cp -r frontend/ artifact/ 2>/dev/null || true
           tar -czf application.tar.gz -C artifact .
       - name: Upload artifact

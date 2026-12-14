@@ -187,7 +187,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: API/Dockerfile
+          file: dockerfile
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ steps.repo.outputs.name }}:latest

@@ -22,7 +22,7 @@
 
     - name: Copier docker-compose.prod.yml
       copy:
-        src: ../docker-compose.prod.yml
+        src: "{{ playbook_dir }}/../../docker-compose.prod.yml"
         dest: "{{ app_dir }}/docker-compose.prod.yml"
 
     - name: Générer .env.prod

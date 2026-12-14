@@ -8,6 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import patch, MagicMock
 
+import json
+
+
 # Mock AVANT l'import de main
 with patch("backend.rag_engine.load_vectorstore", return_value=MagicMock()):
     from backend.main import app, est_message_simple, clean_response
@@ -194,3 +197,40 @@ def test_debug_raw(mock_get_chain):
     data = response.json()
     assert "reponse_brute" in data
     assert "reponse_nettoyee" in data
+
+
+# === Tests automatisés – jeu de tests annotés ===
+
+# Chemin corrigé : remonte de tests/unit/ vers la racine, puis data/
+TEST_SET_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "test_set.json"
+
+def load_annotated_tests():
+    if not TEST_SET_PATH.exists():
+        print(f"⚠️  Fichier de test non trouvé : {TEST_SET_PATH}")
+        return []
+    with open(TEST_SET_PATH, encoding="utf-8") as f:
+        data = json.load(f)
+        print(f"✅ {len(data)} tests annotés chargés depuis {TEST_SET_PATH}")
+        return data
+
+@pytest.mark.parametrize("test_case", load_annotated_tests(), ids=lambda t: t.get("id", "no-id"))
+def test_annotated_set(test_case):
+    """Compare les réponses au jeu de test annoté."""
+    question = test_case["question"]
+    expected_status = test_case.get("status_code", 200)
+
+    response = client.post("/ask", json={"question": question})
+    assert response.status_code == expected_status
+
+    if expected_status != 200:
+        return
+
+    data = response.json()
+    reponse = data.get("reponse", "").lower()
+
+    if "reponse_attendue_contient" in test_case:
+        for mot in test_case["reponse_attendue_contient"]:
+            assert mot.lower() in reponse, f"Mot '{mot}' absent dans : {reponse}"
+
+    if "reponse_attendue_exacte" in test_case:
+        assert reponse.strip() == test_case["reponse_attendue_exacte"].lower().strip()

@@ -14,7 +14,7 @@ def rebuild_index(
     json_path: str = "data/evenements_preprocessed.json",
     index_path: str = "vector_db/faiss_index",
     progress_callback: Optional[Callable[[int, str], None]] = None,
-    batch_size: int = 100   # plus petit pour éviter les timeouts Mistral
+    batch_size: int = 100
 ):
     def update(progress: int, message: str):
         if progress_callback:

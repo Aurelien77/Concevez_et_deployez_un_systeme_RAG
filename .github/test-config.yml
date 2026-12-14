@@ -1,5 +1,5 @@
 backend: true
 frontend: true
-create_artifact: true
+create_artifact: false
 enable_versioning: false
 version: "1.0.0"

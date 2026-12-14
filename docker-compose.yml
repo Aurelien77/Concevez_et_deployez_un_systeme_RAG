@@ -8,6 +8,9 @@ services:
     restart: unless-stopped
 
   rag-api:
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
     build: .
     ports:
       - "8000:8000"

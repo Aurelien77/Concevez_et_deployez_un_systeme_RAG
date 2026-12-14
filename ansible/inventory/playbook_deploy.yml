@@ -1,0 +1,50 @@
+---
+- name: Déploiement Puls-Events RAG
+  hosts: production
+  become: true
+
+  vars_files:
+    - vault.yml
+
+  vars:
+    app_dir: /app/pulsevents
+
+  tasks:
+    - name: Créer les dossiers de l'application
+      file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ app_dir }}"
+        - "{{ app_dir }}/data"
+        - "{{ app_dir }}/vector_db"
+
+    - name: Copier docker-compose.prod.yml
+      copy:
+        src: ../docker-compose.prod.yml
+        dest: "{{ app_dir }}/docker-compose.prod.yml"
+
+    - name: Générer .env.prod
+      template:
+        src: templates/env.prod.j2
+        dest: "{{ app_dir }}/.env.prod"
+        mode: "0600"
+
+    - name: Créer le réseau edge-network si besoin
+      shell: |
+        docker network inspect edge-network >/dev/null 2>&1 || \
+        docker network create edge-network
+      changed_when: false
+
+    - name: Login GHCR
+      shell: docker login ghcr.io -u {{ registry_user }} -p {{ registry_token }}
+      no_log: true
+
+    - name: Pull et démarrer la stack
+      shell: |
+        cd {{ app_dir }} && \
+        docker compose --env-file .env.prod -f docker-compose.prod.yml pull && \
+        docker compose --env-file .env.prod -f docker-compose.prod.yml up -d
+      environment:
+        CI_REGISTRY_IMAGE: "{{ ci_registry_image }}"

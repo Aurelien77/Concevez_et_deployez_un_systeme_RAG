@@ -2,7 +2,7 @@ services:
   api:
     image: ${CI_REGISTRY_IMAGE}:latest
     ports:
-      - "8000:8000"
+      - "8001:8000"
     environment:
       - MISTRAL_API_KEY=${MISTRAL_API_KEY}
     volumes:

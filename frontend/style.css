@@ -36,6 +36,36 @@ body {
   z-index: 0;
 }
 
+/* Fenêtre de logs de recherche */
+#rag-logs {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  width: 420px;
+  max-height: 240px;
+  overflow-y: auto;
+  background: rgba(0, 0, 0, 0.88);
+  color: #00ff9d;
+  font-family: 'Courier New', Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.45;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(0, 255, 157, 0.35);
+  z-index: 9999;
+  display: none;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+#rag-logs::-webkit-scrollbar {
+  width: 6px;
+}
+#rag-logs::-webkit-scrollbar-thumb {
+  background: rgba(0, 255, 157, 0.4);
+  border-radius: 3px;
+}
+
 .container {
   position: relative;
   z-index: 1;
@@ -95,6 +125,18 @@ h1 span {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-height: 0;
+}
+
+.chat-window::-webkit-scrollbar {
+  width: 8px;
+}
+.chat-window::-webkit-scrollbar-track {
+  background: transparent;
+}
+.chat-window::-webkit-scrollbar-thumb {
+  background: rgba(0, 240, 255, 0.4);
+  border-radius: 4px;
 }
 
 .message {
@@ -199,17 +241,69 @@ footer {
 .status {
   color: #00ff9d;
 }
+#rag-logs .phase {
+  color: #00ff9d;
+  font-weight: 500;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+#logsBtn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  padding: 4px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+  margin-left: 12px;
+}
 
+.modal {
+  display: none;
+  position: fixed;
+  z-index: 1000;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.modal-content {
+  background: #111;
+  margin: 8% auto;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  width: 85%;
+  max-width: 720px;
+  max-height: 75vh;
+  overflow-y: auto;         
+  color: #00ff9d;
+  font-family: monospace;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+#modalLogs {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.close {
+  float: right;
+  font-size: 28px;
+  cursor: pointer;
+  color: #aaa;
+}
+
+.close:hover {
+  color: white;
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
-}
-
-/* Scrollbar */
-.chat-window::-webkit-scrollbar {
-  width: 6px;
-}
-.chat-window::-webkit-scrollbar-thumb {
-  background: rgba(0, 240, 255, 0.3);
-  border-radius: 3px;
 }

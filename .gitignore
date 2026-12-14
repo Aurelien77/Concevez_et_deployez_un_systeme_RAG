@@ -32,3 +32,9 @@ Thumbs.db
 .ipynb_checkpoints/
 "@
 vector_db/
+
+
+#SSH 
+
+deploy_key
+deploy_key.pub

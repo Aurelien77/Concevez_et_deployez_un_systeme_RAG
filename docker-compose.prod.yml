@@ -1,0 +1,30 @@
+services:
+  api:
+    image: ${CI_REGISTRY_IMAGE}:latest
+    ports:
+      - "8000:8000"
+    environment:
+      - MISTRAL_API_KEY=${MISTRAL_API_KEY}
+    volumes:
+      - /app/pulsevents/vector_db:/app/vector_db
+      - /app/pulsevents/data:/app/data
+    restart: unless-stopped
+    networks:
+      - edge-network
+    depends_on:
+      - ollama
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+    networks:
+      - edge-network
+
+volumes:
+  ollama_data:
+
+networks:
+  edge-network:
+    external: true

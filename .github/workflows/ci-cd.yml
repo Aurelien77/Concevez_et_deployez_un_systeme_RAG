@@ -9,6 +9,12 @@ on:
 env:
   REGISTRY: ghcr.io
 
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+  packages: write
+
 jobs:
   read-config:
     runs-on: ubuntu-latest
@@ -29,47 +35,82 @@ jobs:
     needs: read-config
     if: needs.read-config.outputs.backend == 'true' && github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
+    permissions:
+      checks: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install dependencies
+      - name: Install minimal dependencies for tests
         run: |
           python -m pip install --upgrade pip
-          pip install -r API/requirements.txt
-          pip install pytest pytest-cov httpx
-      - name: Run tests
+          pip install fastapi uvicorn httpx pytest pytest-cov \
+            langchain-community langchain-core langchain-mistralai \
+            sentence-transformers faiss-cpu python-dotenv pandas
+      - name: Run tests with coverage
         env:
           PYTHONPATH: .
         run: |
-          pytest tests/ -v --cov=API/backend --cov-report=term-missing --junitxml=test-results.xml
+          pytest tests/ -v \
+            --junitxml=test-results.xml \
+            --cov=backend \
+            --cov-report=term-missing \
+            --cov-report=xml:coverage.xml \
+            -o addopts=""
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: backend-test-results
           path: test-results.xml
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: coverage.xml
+      - name: Publish test results
+        if: always()
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        with:
+          files: test-results.xml
+      - name: Publish coverage to Codecov
+        if: always()
+        uses: codecov/codecov-action@v4
+        with:
+          files: coverage.xml
+          flags: backend
+          fail_ci_if_error: false
 
   test-frontend:
     needs: read-config
     if: needs.read-config.outputs.frontend == 'true' && github.ref == 'refs/heads/staging'
     runs-on: ubuntu-latest
+    permissions:
+      checks: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
       - name: Install test dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pytest
+          pip install pytest pytest-cov
       - name: Run frontend tests
         run: |
-          pytest tests/frontend/ -v --junitxml=frontend-test-results.xml
+          pytest tests/frontend/ -v --junitxml=frontend-test-results.xml -o addopts=""
       - name: Upload frontend test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: frontend-test-results
           path: frontend-test-results.xml
+      - name: Publish test results
+        if: always()
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        with:
+          files: frontend-test-results.xml
 
   create-artifact:
     needs: [read-config, test-backend]
@@ -83,7 +124,7 @@ jobs:
       - name: Create application archive
         run: |
           mkdir -p artifact
-          cp -r API/ artifact/
+          cp -r backend/ artifact/ 2>/dev/null || true
           cp -r frontend/ artifact/ 2>/dev/null || true
           tar -czf application.tar.gz -C artifact .
       - name: Upload artifact
@@ -151,11 +192,25 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
-      url: https://ton-domaine.com
+      url: https://pulsevents.1dream.art
     steps:
       - uses: actions/checkout@v4
-      - name: Deploy (à adapter)
+
+      - name: Install Ansible
         run: |
-          echo "Déploiement en production..."
-          # Ajoute ici tes commandes de déploiement
-          # (SSH, Docker Compose, Ansible, etc.)
+          python -m pip install --upgrade pip
+          pip install ansible
+
+      - name: Deploy with Ansible
+        env:
+          ANSIBLE_HOST_KEY_CHECKING: "False"
+        run: |
+          echo "${{ secrets.ANSIBLE_VAULT_PASSWORD }}" > .vault_pass
+          ansible-playbook \
+            -i ansible/inventory/hosts.yml \
+            ansible/playbook_deploy.yml \
+            --vault-password-file .vault_pass \
+            -e "ci_registry_image=${{ env.REGISTRY }}/${{ github.repository }}" \
+            -e "registry_user=${{ github.actor }}" \
+            -e "registry_token=${{ secrets.GITHUB_TOKEN }}"
+          rm -f .vault_pass

@@ -72,9 +72,9 @@ def test_ask_question_vide():
     assert response.status_code == 400
 
 
-@patch("backend.main.get_rag_chain")
+@patch("backend.main.rag_chain")
 @patch("backend.main.retriever")
-def test_ask_question_normale(mock_retriever, mock_get_chain):
+def test_ask_question_normale(mock_retriever, mock_rag_chain):
     # Mock du retriever
     mock_doc = MagicMock()
     mock_doc.page_content = "Concert de jazz à Paris"
@@ -82,13 +82,7 @@ def test_ask_question_normale(mock_retriever, mock_get_chain):
     mock_retriever.invoke.return_value = [mock_doc]
 
     # Mock de la chaîne RAG
-    mock_chain = MagicMock()
-    mock_chain.invoke.return_value = "Il y a un concert de jazz à Paris le 15 décembre."
-    mock_get_chain.return_value = mock_chain
-
-    import backend.main as main_module
-    main_module.rag_chain = mock_chain
-    main_module.retriever = mock_retriever
+    mock_rag_chain.invoke.return_value = "Il y a un concert de jazz à Paris le 15 décembre."
 
     response = client.post("/ask", json={"question": "concerts de jazz"})
     assert response.status_code == 200

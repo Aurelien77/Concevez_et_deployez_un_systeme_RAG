@@ -58,5 +58,41 @@
     "question": "Quels événements ont lieu le 15 décembre à Paris ?",
     "reponse_attendue_contient": ["Paris"],
     "type": "recherche_evenement"
+  },
+  {
+    "id": "danse-contemporaine",
+    "question": "Y a-t-il des spectacles de danse contemporaine ?",
+    "reponse_attendue_contient": ["danse"],
+    "type": "recherche_evenement"
+  },
+  {
+    "id": "cinema-marseille",
+    "question": "Séances de cinéma ou festivals de film à Marseille ?",
+    "reponse_attendue_contient": ["Marseille"],
+    "type": "recherche_evenement"
+  },
+  {
+    "id": "musee-lille",
+    "question": "Quelles expositions dans les musées de Lille ?",
+    "reponse_attendue_contient": ["Lille"],
+    "type": "recherche_evenement"
+  },
+  {
+    "id": "au-revoir",
+    "question": "au revoir",
+    "reponse_attendue_contient": ["Au revoir"],
+    "type": "message_simple"
+  },
+  {
+    "id": "concert-classique",
+    "question": "Concerts de musique classique ou orchestre prochainement",
+    "reponse_attendue_contient": ["classique"],
+    "type": "recherche_evenement"
+  },
+  {
+    "id": "question-vide",
+    "question": "   ",
+    "status_code": 400,
+    "type": "erreur"
   }
 ]

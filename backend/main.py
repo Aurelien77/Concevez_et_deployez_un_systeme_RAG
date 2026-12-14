@@ -61,14 +61,20 @@ llm = Ollama(
     model="gemma2:9b",
     temperature=0.1,
     base_url="http://ollama:11434",
-    num_predict=200
+    num_predict=400
 )
 
 prompt = ChatPromptTemplate.from_messages([
     ("system", """Tu es un assistant de Puls-Events.
 Utilise UNIQUEMENT le contexte ci-dessous pour répondre.
-Si le contexte contient des événements pertinents, liste-les clairement.
-Si aucun événement ne correspond, réponds uniquement : "Je n'ai pas trouvé d'événement correspondant."
+
+Règles :
+- Si on te demande une liste, présente chaque événement clairement avec :
+  • Nom
+  • Lieu
+  • Date (si disponible)
+- Si plusieurs événements sont présents, liste-les un par un.
+- Si aucune information pertinente n'est dans le contexte, réponds uniquement : "Je n'ai pas trouvé d'événement correspondant."
 
 Contexte :
 {context}"""),
@@ -117,7 +123,6 @@ MESSAGES_SIMPLES = {
     "parfait": "Parfait. Que puis-je faire pour vous ?",
     "test": "Oui ?  Que puis-je faire pour vous ?", 
     "Test": "Oui ?  Que puis-je faire pour vous ?", 
- 
 }
 
 def est_message_simple(message: str) -> tuple[bool, str]:
@@ -160,9 +165,6 @@ def clean_response(text: str) -> str:
     result = re.sub(r'\s+', ' ', result)
     result = result.strip(" .")
 
-    if len(result) < 12:
-        return "Je n'ai pas trouvé d'événement correspondant."
-
     if len(result) > MAX_RESPONSE_LENGTH:
         result = result[:MAX_RESPONSE_LENGTH].rsplit(" ", 1)[0] + "..."
 
@@ -190,12 +192,31 @@ def build_search_logs(question: str, docs_with_scores) -> list[str]:
 
     return logs
 
+def construire_question_enrichie(question: str, historique: list) -> str:
+    """Construit une question enrichie pour le LLM."""
+    if not historique:
+        return question
+
+    dernier_contexte = ""
+    for msg in reversed(historique):
+        if msg.get("role") == "assistant":
+            dernier_contexte = msg.get("content", "")[:300]
+            break
+
+    if dernier_contexte:
+        return f"Contexte précédent : {dernier_contexte}\n\nQuestion actuelle : {question}"
+    return question
+
 # === Modèles ===
 class QuestionRequest(BaseModel):
     question: str = Field(
         ...,
         example="Quels concerts de jazz à Paris prochainement ?",
         description="Question posée à l'assistant culturel"
+    )
+    historique: list[dict] = Field(
+        default_factory=list,
+        description="Historique des derniers messages"
     )
 
 class AnswerResponse(BaseModel):
@@ -327,6 +348,12 @@ def ask_question(request: QuestionRequest):
 
     question = request.question.strip()
 
+    question_pour_llm = construire_question_enrichie(question, request.historique)
+
+    print("=== QUESTION POUR LLM ===", flush=True)
+    print(question_pour_llm, flush=True)
+    print("=========================", flush=True)
+
     est_simple, reponse_simple = est_message_simple(question)
     if est_simple:
         return AnswerResponse(
@@ -343,27 +370,30 @@ def ask_question(request: QuestionRequest):
         )
 
     try:
-        # Récupération des documents AVEC scores
-        docs_with_scores = vectorstore.similarity_search_with_score(
-            question,
-            k=5
-        )
+        requete_recherche = question
+        if request.historique:
+            for msg in reversed(request.historique):
+                if msg.get("role") == "user" and len(msg.get("content", "").strip()) > 8:
+                    requete_recherche = msg.get("content", "").strip() + " " + question
+                    break
 
-        # Filtrage selon le seuil
+        print("=== REQUÊTE RECHERCHE ===", flush=True)
+        print(requete_recherche, flush=True)
+        print("=========================", flush=True)
+
+        docs_with_scores = vectorstore.similarity_search_with_score(requete_recherche, k=5)
         docs_with_scores = [
             (doc, score) for doc, score in docs_with_scores
             if score >= SCORE_THRESHOLD
-        ][:3]  # on garde au maximum 3 documents
+        ][:3]
 
         search_logs = build_search_logs(question, docs_with_scores)
 
-        # Construction du contexte à partir des documents filtrés
         docs = [doc for doc, _ in docs_with_scores]
         context = format_docs(docs)
 
-        # Appel direct du LLM avec le contexte (évite un second appel au retriever)
         raw_response = llm.invoke(
-            prompt.format(context=context, question=question)
+            prompt.format(context=context, question=question_pour_llm)
         )
         reponse = clean_response(raw_response)
 
@@ -373,6 +403,7 @@ def ask_question(request: QuestionRequest):
         search_logs = [f"Erreur pendant la recherche : {str(e)}"]
 
     return AnswerResponse(question=question, reponse=reponse, logs=search_logs)
+
 @app.post("/rebuild", tags=["Admin"])
 def rebuild(background_tasks: BackgroundTasks, x_api_key: str = Header(None)):
     """Lance la reconstruction de l'index FAISS (nécessite une clé API)."""

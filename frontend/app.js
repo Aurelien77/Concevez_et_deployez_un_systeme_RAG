@@ -7,7 +7,15 @@ const sendBtn = document.getElementById("sendBtn");
 const statusEl = document.getElementById("status");
 const logBox = document.getElementById("rag-logs");
 
+const logsBtn = document.getElementById("logsBtn");
+const logsModal = document.getElementById("logsModal");
+const modalLogs = document.getElementById("modalLogs");
+const closeBtn = document.querySelector(".close");
+
 let phaseInterval = null;
+let historique = [];
+let derniersLogs = [];
+let historiqueLogs = [];  // historique complet des logs
 
 function addMessage(text, isUser = false) {
   const msg = document.createElement("div");
@@ -40,7 +48,8 @@ function startThinkingPhases() {
     "Analyse de la question...",
     "Recherche dans les événements...",
     "Évaluation des résultats...",
-    "Génération de la réponse..."
+    "Génération de la réponse...",
+    "Je vais bientôt vous répondre...",
   ];
 
   let index = 0;
@@ -61,29 +70,87 @@ function stopThinkingPhases() {
 
 function showSearchLogs(logs) {
   stopThinkingPhases();
+  derniersLogs = logs || [];
+
+  // Ajoute les nouveaux logs à l'historique global
+  if (derniersLogs.length > 0) {
+    historiqueLogs.push("──────── Nouvelle recherche ────────");
+    historiqueLogs.push(...derniersLogs);
+  }
+
+  // Petite fenêtre en haut à gauche (derniers logs seulement)
   logBox.innerHTML = "";
   logBox.style.display = "block";
 
-  if (!logs || logs.length === 0) {
+  if (derniersLogs.length === 0) {
     logBox.innerHTML = "<em>Aucun log de recherche</em>";
+  } else {
+    derniersLogs.forEach(line => {
+      const div = document.createElement("div");
+      div.textContent = line;
+      logBox.appendChild(div);
+    });
+  }
+  logBox.scrollTop = logBox.scrollHeight;
+
+  // Met à jour la modale si elle est ouverte
+  if (logsModal && logsModal.style.display === "block") {
+    afficherLogsDansModale();
+  }
+}
+
+function afficherLogsDansModale() {
+  if (!modalLogs) return;
+  modalLogs.innerHTML = "";
+
+  if (historiqueLogs.length === 0) {
+    modalLogs.innerHTML = "<em>Aucun log pour le moment</em>";
     return;
   }
 
-  logs.forEach(line => {
+  historiqueLogs.forEach(line => {
     const div = document.createElement("div");
     div.textContent = line;
-    logBox.appendChild(div);
+    div.style.marginBottom = "4px";
+    if (line.startsWith("────────")) {
+      div.style.color = "#00f0ff";
+      div.style.margin = "14px 0 8px 0";
+      div.style.fontWeight = "bold";
+    }
+    modalLogs.appendChild(div);
   });
 
-  logBox.scrollTop = logBox.scrollHeight;
+  // Scroll automatique vers le bas
+  modalLogs.scrollTop = modalLogs.scrollHeight;
 }
 
 function hideSearchLogs() {
   setTimeout(() => {
     logBox.style.display = "none";
-  }, 10000);
+  }, 8000);
 }
 
+// === Gestion de la modale ===
+if (logsBtn) {
+  logsBtn.addEventListener("click", () => {
+    afficherLogsDansModale();
+    logsModal.style.display = "block";
+  });
+}
+
+if (closeBtn) {
+  closeBtn.addEventListener("click", () => {
+    logsModal.style.display = "none";
+  });
+}
+
+window.addEventListener("click", (e) => {
+  if (e.target === logsModal) {
+    logsModal.style.display = "none";
+  }
+});
+
+// === Envoi du formulaire ===
 form.addEventListener("submit", async (e) => {
   e.preventDefault();
   const question = input.value.trim();
@@ -94,11 +161,16 @@ form.addEventListener("submit", async (e) => {
   setLoading(true);
   startThinkingPhases();
 
+  historique.push({ role: "user", content: question });
+
   try {
     const res = await fetch(API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question }),
+      body: JSON.stringify({ 
+        question,
+        historique: historique.slice(-6)
+      }),
     });
 
     if (!res.ok) throw new Error("Erreur API");
@@ -106,6 +178,9 @@ form.addEventListener("submit", async (e) => {
     const data = await res.json();
     showSearchLogs(data.logs || []);
     addMessage(data.reponse || "Aucune réponse.");
+
+    historique.push({ role: "assistant", content: data.reponse });
+
     hideSearchLogs();
   } catch (err) {
     stopThinkingPhases();

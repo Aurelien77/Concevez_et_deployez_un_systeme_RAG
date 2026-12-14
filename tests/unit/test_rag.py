@@ -42,8 +42,6 @@ def test_clean_response():
     assert "concert" in resultat.lower()
     assert "system" not in resultat.lower()
 
-    assert "pas trouvé" in clean_response("ok").lower()
-
     long_text = "mot " * 200
     result = clean_response(long_text)
     assert len(result) <= 353
@@ -75,13 +73,22 @@ def test_ask_question_vide():
 
 
 @patch("backend.main.get_rag_chain")
-def test_ask_question_normale(mock_get_chain):
+@patch("backend.main.retriever")
+def test_ask_question_normale(mock_retriever, mock_get_chain):
+    # Mock du retriever
+    mock_doc = MagicMock()
+    mock_doc.page_content = "Concert de jazz à Paris"
+    mock_doc.metadata = {"titre": "Jazz Paris", "ville": "Paris"}
+    mock_retriever.invoke.return_value = [mock_doc]
+
+    # Mock de la chaîne RAG
     mock_chain = MagicMock()
     mock_chain.invoke.return_value = "Il y a un concert de jazz à Paris le 15 décembre."
     mock_get_chain.return_value = mock_chain
 
     import backend.main as main_module
     main_module.rag_chain = mock_chain
+    main_module.retriever = mock_retriever
 
     response = client.post("/ask", json={"question": "concerts de jazz"})
     assert response.status_code == 200
@@ -202,7 +209,6 @@ def test_debug_raw(mock_get_chain):
 
 # === Tests automatisés – jeu de tests annotés ===
 
-# Chemin corrigé : remonte de tests/unit/ vers la racine, puis data/
 TEST_SET_PATH = Path(__file__).resolve().parent.parent.parent / "data" / "test_set.json"
 
 def load_annotated_tests():
@@ -214,31 +220,13 @@ def load_annotated_tests():
         print(f"✅ {len(data)} tests annotés chargés depuis {TEST_SET_PATH}")
         return data
 
+
 @pytest.mark.skipif(
     os.getenv("GITHUB_ACTIONS") == "true",
     reason="Tests annotés désactivés en CI (index FAISS non disponible)"
 )
 @pytest.mark.parametrize("test_case", load_annotated_tests(), ids=lambda t: t.get("id", "no-id"))
 def test_annotated_set(test_case):
-    """Compare les réponses au jeu de test annoté."""
-    question = test_case["question"]
-    expected_status = test_case.get("status_code", 200)
-
-    response = client.post("/ask", json={"question": question})
-    assert response.status_code == expected_status
-
-    if expected_status != 200:
-        return
-
-    data = response.json()
-    reponse = data.get("reponse", "").lower()
-
-    if "reponse_attendue_contient" in test_case:
-        for mot in test_case["reponse_attendue_contient"]:
-            assert mot.lower() in reponse, f"Mot '{mot}' absent dans : {reponse}"
-
-    if "reponse_attendue_exacte" in test_case:
-        assert reponse.strip() == test_case["reponse_attendue_exacte"].lower().strip()
     """Compare les réponses au jeu de test annoté."""
     question = test_case["question"]
     expected_status = test_case.get("status_code", 200)

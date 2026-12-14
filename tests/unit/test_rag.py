@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+import os
 
 api_root = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(api_root))
@@ -213,8 +214,31 @@ def load_annotated_tests():
         print(f"✅ {len(data)} tests annotés chargés depuis {TEST_SET_PATH}")
         return data
 
+@pytest.mark.skipif(
+    os.getenv("GITHUB_ACTIONS") == "true",
+    reason="Tests annotés désactivés en CI (index FAISS non disponible)"
+)
 @pytest.mark.parametrize("test_case", load_annotated_tests(), ids=lambda t: t.get("id", "no-id"))
 def test_annotated_set(test_case):
+    """Compare les réponses au jeu de test annoté."""
+    question = test_case["question"]
+    expected_status = test_case.get("status_code", 200)
+
+    response = client.post("/ask", json={"question": question})
+    assert response.status_code == expected_status
+
+    if expected_status != 200:
+        return
+
+    data = response.json()
+    reponse = data.get("reponse", "").lower()
+
+    if "reponse_attendue_contient" in test_case:
+        for mot in test_case["reponse_attendue_contient"]:
+            assert mot.lower() in reponse, f"Mot '{mot}' absent dans : {reponse}"
+
+    if "reponse_attendue_exacte" in test_case:
+        assert reponse.strip() == test_case["reponse_attendue_exacte"].lower().strip()
     """Compare les réponses au jeu de test annoté."""
     question = test_case["question"]
     expected_status = test_case.get("status_code", 200)

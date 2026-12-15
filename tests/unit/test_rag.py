@@ -244,3 +244,5 @@ def test_annotated_set(test_case):
 
     if "reponse_attendue_exacte" in test_case:
         assert reponse.strip() == test_case["reponse_attendue_exacte"].lower().strip()
+
+

@@ -1,4 +1,4 @@
-backend: true
+backend: false
 frontend: true
 create_artifact: true
 enable_versioning: false

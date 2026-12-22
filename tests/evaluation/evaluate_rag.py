@@ -1,13 +1,15 @@
 import json
+from modulefinder import test
 import sys
 from pathlib import Path
+from urllib import response
 
 # Ajoute la racine du projet au path
 project_root = Path(__file__).parent.parent.parent
 sys.path.append(str(project_root))
 
 # Import correct (adapte selon où se trouve réellement rag_chain)
-from backend.rag_engine import rag_chain
+from backend.main import rag_chain
 
 def evaluate():
     test_set_path = project_root / "data" / "test_set.json"
@@ -25,8 +27,9 @@ def evaluate():
         except Exception as e:
             response = f"ERREUR: {str(e)}"
         
-        score = sum(1 for kw in test.get("expected_keywords", []) if kw.lower() in response.lower())
-        coverage = score / max(len(test.get("expected_keywords", [])), 1)
+        # Dans evaluate_rag.py
+        score = sum(1 for kw in test.get("reponse_attendue_contient", []) if kw.lower() in response.lower())
+        coverage = score / max(len(test.get("reponse_attendue_contient", [])), 1)
         
         results.append({
             "question": test["question"],

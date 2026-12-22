@@ -1,6 +1,8 @@
 import sys
-import json
 from pathlib import Path
+
+api_root = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(api_root))
 
 # Ajoute la racine du projet (/app) au path pour trouver le module backend
 project_root = Path("/app")

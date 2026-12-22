@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 # Ajoute la racine du projet (/app) au path pour trouver le module backend
-project_root = Path(__file__).resolve().parent.parent.parent
+project_root = Path("/app")
 sys.path.insert(0, str(project_root))
 
 import pytest

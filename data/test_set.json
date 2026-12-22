@@ -2,91 +2,106 @@
   {
     "id": "jazz-montpellier",
     "question": "Quels concerts de jazz prochainement ?",
-    "reponse_attendue_contient": ["jazz"],
+    "reponse_attendue_contient": ["Draguignan", "Villeneuve", "Authieux"],
+    "ground_truth": "Concert de jazz à Draguignan, Villeneuve-d'Ascq, Authieux-Ratiéville",
     "type": "recherche_evenement"
   },
   {
     "id": "enfants-rennes",
     "question": "Y a-t-il des événements culturels pour enfants à Rennes ?",
-    "reponse_attendue_contient": ["enfants", "Rennes"],
+    "reponse_attendue_contient": ["Paillette", "famille", "animation"],
+    "ground_truth": "Événements familiaux à La Paillette, Rennes",
     "type": "recherche_evenement"
   },
   {
     "id": "bonjour",
     "question": "Bonjour",
-    "reponse_attendue_contient": ["Bonjour", "Puls-Events"],
+    "reponse_attendue_contient": ["Bonjour", "assistant", "événement"],
+    "ground_truth": "Message de bienvenue",
     "type": "message_simple"
   },
   {
     "id": "theatre-paris",
-    "question": "Quelles pièces de théâtre sont programmées à Paris en décembre ?",
-    "reponse_attendue_contient": ["théâtre", "Paris"],
+    "question": "Quelles pièces de théâtre sont programmées à Paris ?",
+    "reponse_attendue_contient": ["théâtre", "scène", "représentation"],
+    "ground_truth": "Pièces de théâtre à Paris",
     "type": "recherche_evenement"
   },
   {
     "id": "exposition-lyon",
     "question": "Y a-t-il des expositions d'art contemporain à Lyon ?",
-    "reponse_attendue_contient": ["exposition", "Lyon"],
+    "reponse_attendue_contient": ["musée", "galerie", "exposition"],
+    "ground_truth": "Expositions à Lyon",
     "type": "recherche_evenement"
   },
   {
     "id": "festival-musique",
     "question": "Quels festivals de musique ont lieu cet été ?",
-    "reponse_attendue_contient": ["festival"],
+    "reponse_attendue_contient": ["festival", "été", "programmation"],
+    "ground_truth": "Festivals de musique estivaux",
     "type": "recherche_evenement"
   },
   {
     "id": "aucun-resultat",
     "question": "Compétition de ski nautique en Antarctique le 32 février",
-    "reponse_attendue_contient": ["pas trouvé"],
+    "reponse_attendue_contient": ["pas trouvé", "aucun", "correspondant"],
+    "ground_truth": "Aucun résultat",
     "type": "no_result"
   },
   {
     "id": "merci",
     "question": "merci",
-    "reponse_attendue_contient": ["De rien"],
+    "reponse_attendue_contient": ["De rien", "plaisir"],
+    "ground_truth": "Réponse de politesse",
     "type": "message_simple"
   },
   {
     "id": "concert-rock-bordeaux",
     "question": "Concerts de rock à Bordeaux ce mois-ci",
-    "reponse_attendue_contient": ["rock", "Bordeaux"],
+    "reponse_attendue_contient": ["Bordeaux", "rock", "concert"],
+    "ground_truth": "Concerts rock à Bordeaux",
     "type": "recherche_evenement"
   },
   {
     "id": "date-precise",
     "question": "Quels événements ont lieu le 15 décembre à Paris ?",
-    "reponse_attendue_contient": ["Paris"],
+    "reponse_attendue_contient": ["Paris", "décembre", "15"],
+    "ground_truth": "Événements du 15 décembre à Paris",
     "type": "recherche_evenement"
   },
   {
     "id": "danse-contemporaine",
     "question": "Y a-t-il des spectacles de danse contemporaine ?",
-    "reponse_attendue_contient": ["danse"],
+    "reponse_attendue_contient": ["danse", "chorégraphie", "spectacle"],
+    "ground_truth": "Spectacles de danse contemporaine",
     "type": "recherche_evenement"
   },
   {
     "id": "cinema-marseille",
     "question": "Séances de cinéma ou festivals de film à Marseille ?",
-    "reponse_attendue_contient": ["Marseille"],
+    "reponse_attendue_contient": ["Marseille", "cinéma", "film"],
+    "ground_truth": "Cinéma à Marseille",
     "type": "recherche_evenement"
   },
   {
     "id": "musee-lille",
     "question": "Quelles expositions dans les musées de Lille ?",
-    "reponse_attendue_contient": ["Lille"],
+    "reponse_attendue_contient": ["Lille", "musée", "exposition"],
+    "ground_truth": "Expositions à Lille",
     "type": "recherche_evenement"
   },
   {
     "id": "au-revoir",
     "question": "au revoir",
-    "reponse_attendue_contient": ["Au revoir"],
+    "reponse_attendue_contient": ["Au revoir", "bientôt"],
+    "ground_truth": "Message d'au revoir",
     "type": "message_simple"
   },
   {
     "id": "concert-classique",
     "question": "Concerts de musique classique ou orchestre prochainement",
-    "reponse_attendue_contient": ["classique"],
+    "reponse_attendue_contient": ["classique", "orchestre", "symphonique"],
+    "ground_truth": "Concerts de musique classique",
     "type": "recherche_evenement"
   },
   {

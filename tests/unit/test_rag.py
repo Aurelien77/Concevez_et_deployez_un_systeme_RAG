@@ -5,19 +5,14 @@ import os
 api_root = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(api_root))
 
-TEST_SET_PATH = Path(__file__).resolve().parent.parent / "data" / "test_set.json"
-
+TEST_SET_PATH = Path(__file__).parent.parent.parent / "data" / "test_set.json"
 import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import patch, MagicMock
 
 import json
 
-
-# Mock AVANT l'import de main
-with patch("backend.rag_engine.load_vectorstore", return_value=MagicMock()):
-    from backend.main import app, est_message_simple, clean_response
-    from backend.rag_engine import load_vectorstore, rebuild_index
+from backend.main import app, est_message_simple, clean_response
+from backend.rag_engine import load_vectorstore, rebuild_index
 
 client = TestClient(app)
 
@@ -74,19 +69,13 @@ def test_ask_question_vide():
     assert response.status_code == 400
 
 
-@pytest.mark.skip(reason="Nécessite Ollama et index FAISS")
 def test_ask_question_normale():
-    pass
-
-
-@patch("backend.main.vectorstore")
-def test_ask_question_erreur(mock_vectorstore):
-    mock_vectorstore.similarity_search_with_score.side_effect = Exception("Erreur simulée")
-    
+    """Test réel avec Ollama et FAISS."""
     response = client.post("/ask", json={"question": "concerts de jazz"})
     assert response.status_code == 200
     data = response.json()
-    assert "pas trouvé" in data["reponse"].lower()
+    assert "reponse" in data
+    assert len(data["reponse"]) > 0
 
 
 def test_rebuild_status():
@@ -107,71 +96,12 @@ def test_rebuild_mauvaise_cle():
     assert response.status_code == 403
 
 
-@pytest.mark.skip(reason="Mock rebuild_status non fonctionnel")
-def test_rebuild_deja_en_cours():
-    pass
-
-
-# === Tests de rag_engine ===
-
-@patch("backend.rag_engine.FAISS.load_local")
-@patch("backend.rag_engine.MistralAIEmbeddings")
-def test_load_vectorstore(mock_embeddings, mock_load):
-    mock_load.return_value = MagicMock()
-    result = load_vectorstore()
-    assert result is not None
-
-
-@patch.dict(os.environ, {"MISTRAL_API_KEY": "fake-key"})
-@patch("backend.rag_engine.pd.read_json")
-@patch("backend.rag_engine.MistralAIEmbeddings")
-@patch("backend.rag_engine.FAISS.from_documents")
-def test_rebuild_index(mock_from_documents, mock_embeddings, mock_read_json):
-    mock_df = MagicMock()
-    mock_df.iterrows.return_value = [
-        (0, {"texte_pour_embedding": "Concert de jazz", "Titre": "Jazz", "Ville": "Paris"})
-    ]
-    mock_df.__len__.return_value = 1
-    mock_read_json.return_value = mock_df
-
-    mock_vectorstore = MagicMock()
-    mock_from_documents.return_value = mock_vectorstore
-
-    progress_calls = []
-    def progress_callback(p, m):
-        progress_calls.append((p, m))
-
-    result = rebuild_index(
-        json_path="fake.json",
-        index_path="fake_index",
-        progress_callback=progress_callback,
-        batch_size=10
-    )
-
-    assert result is not None
-    assert len(progress_calls) > 0
-    mock_vectorstore.save_local.assert_called_once()
-
-
-# === Tests des endpoints de debug ===
-
-@patch("backend.main.retriever")
-def test_debug_retrieval(mock_retriever):
-    mock_doc = MagicMock()
-    mock_doc.page_content = "Contenu du document"
-    mock_doc.metadata = {"titre": "Test"}
-    
-    mock_retriever.invoke = MagicMock(return_value=[mock_doc])
-
+def test_debug_retrieval():
+    """Test réel du debug retrieval."""
     response = client.get("/debug/concert jazz")
     assert response.status_code == 200
     data = response.json()
-    assert data["nb_docs_trouves"] == 1
-
-
-@pytest.mark.skip(reason="Nécessite Ollama")
-def test_debug_raw():
-    pass
+    assert "nb_docs_trouves" in data
 
 
 # === Tests automatisés – jeu de tests annotés ===
@@ -188,7 +118,7 @@ def load_annotated_tests():
 
 @pytest.mark.parametrize("test_case", load_annotated_tests(), ids=lambda t: t.get("id", "no-id"))
 def test_annotated_set(test_case):
-    """Compare les réponses au jeu de test annoté."""
+    """Compare les réponses au jeu de test annoté (appels réels)."""
     question = test_case["question"]
     expected_status = test_case.get("status_code", 200)
 

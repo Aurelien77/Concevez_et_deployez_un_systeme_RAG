@@ -56,7 +56,7 @@ except Exception as e:
 # === LLM ===
 llm = Ollama(
     model="gemma2:9b",
-    base_url="http://ollama:11434",
+    base_url="http://localhost:11434",
     num_predict=3000,
     temperature=0.2,
     top_p=0.9
@@ -207,6 +207,8 @@ class AnswerResponse(BaseModel):
     logs: list[str] = []
 
 # === Endpoint principal ===
+
+
 @app.post("/ask", response_model=AnswerResponse)
 def ask_question(request: QuestionRequest):
     if not request.question or not request.question.strip():
@@ -244,6 +246,8 @@ def ask_question(request: QuestionRequest):
     return AnswerResponse(question=question, reponse=reponse, logs=search_logs)
 
 # === Endpoints de debug ===
+
+
 @app.get("/debug/{question}")
 def debug_retrieval(question: str):
     if retriever is None:
@@ -318,6 +322,38 @@ def rebuild_status_endpoint():
     with status_lock:
         return rebuild_status.copy()
 
+    # Ajout de la route health
+@app.get("/health")
+def health_check():
+    """Vérifie l'état de l'API et de ses dépendances."""
+    status = {
+        "status": "ok",
+        "api": "running",
+        "vectorstore": vectorstore is not None,
+        "retriever": retriever is not None,
+        "rag_chain": rag_chain is not None,
+    }
+    
+    # Vérifie la connexion à Ollama
+    try:
+        import requests
+        resp = requests.get("http://localhost:11434/api/tags", timeout=5)
+        status["ollama"] = resp.status_code == 200
+    except Exception:
+        status["ollama"] = False
+    
+    # Nombre de documents si vectorstore disponible
+    if vectorstore is not None:
+        try:
+            status["nb_documents"] = vectorstore.index.ntotal
+        except Exception:
+            status["nb_documents"] = "inconnu"
+    
+    # Statut global
+    if not status["vectorstore"] or not status["ollama"]:
+        status["status"] = "degraded"
+    
+    return status
 # === Frontend ===
 @app.get("/")
 def serve_frontend():

@@ -5,6 +5,7 @@ services:
       - "8001:8000"
     environment:
       - MISTRAL_API_KEY=${MISTRAL_API_KEY}
+      - REBUILD_API_KEY=${REBUILD_API_KEY}
       - OLLAMA_URL=http://ollama:11434
     volumes:
       - /app/pulsevents/vector_db:/app/vector_db

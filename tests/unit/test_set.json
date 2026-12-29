@@ -1,0 +1,101 @@
+[
+  {
+    "id": "jazz-paris",
+    "question": "Y a-t-il des ateliers de jazz pour enfants à Paris ?",
+    "reponse_attendue_contient": ["jazz", "paris"],
+    "evenement_reference": {
+      "titre": "Zoot For Kids / Atelier Jazz Jeune Public",
+      "ville": "PARIS",
+      "lieu": "JASS CLUB PARIS",
+      "date": "2026-02-15"
+    },
+    "ground_truth": "Atelier Jazz Zoot For Kids au JASS CLUB PARIS le 15 février 2026",
+    "type": "recherche_evenement"
+  },
+  {
+    "id": "exposition-rennes",
+    "question": "Quelles expositions d'art contemporain à Rennes ?",
+    "reponse_attendue_contient": ["exporama", "rennes"],
+    "evenement_reference": {
+      "titre": "Exporama: un été d'art contemporain à Rennes",
+      "ville": "Rennes",
+      "lieu": "Ville de Rennes et ses partenaires",
+      "date": "2026-06-21"
+    },
+    "ground_truth": "Exporama à Rennes en été 2026",
+    "type": "recherche_evenement"
+  },
+  {
+    "id": "piano-versailles",
+    "question": "Y a-t-il des concerts de piano à Versailles ?",
+    "reponse_attendue_contient": ["versailles", "piano"],
+    "evenement_reference": {
+      "titre": "Récital Laurent Cabasso",
+      "ville": "Versailles",
+      "lieu": "Auditorium Claude Debussy",
+      "date": "2026-02-12"
+    },
+    "ground_truth": "Récital Laurent Cabasso à Versailles le 12 février 2026",
+    "type": "recherche_evenement"
+  },
+  {
+    "id": "cinema-chartres",
+    "question": "Quels films sont projetés à Chartres ?",
+    "reponse_attendue_contient": ["pas trouvé", "correspondant"],
+    "evenement_reference": null,
+    "ground_truth": "Aucun film trouvé à Chartres",
+    "type": "no_result"
+  },
+  {
+    "id": "brocante-rennes",
+    "question": "Y a-t-il une brocante ou un marché vintage à Rennes ?",
+    "reponse_attendue_contient": ["retro", "rennes", "halles"],
+    "evenement_reference": {
+      "titre": "The Retro Market Vintage",
+      "ville": "Rennes",
+      "lieu": "Halles Martenot",
+      "date": "2026-03-01"
+    },
+    "ground_truth": "The Retro Market Vintage aux Halles Martenot, Rennes",
+    "type": "recherche_evenement"
+  },
+  {
+    "id": "bonjour",
+    "question": "Bonjour",
+    "reponse_attendue_contient": ["bonjour", "aider"],
+    "evenement_reference": null,
+    "ground_truth": "Message de bienvenue",
+    "type": "message_simple"
+  },
+  {
+    "id": "merci",
+    "question": "merci",
+    "reponse_attendue_contient": ["plaisir"],
+    "evenement_reference": null,
+    "ground_truth": "Réponse de politesse",
+    "type": "message_simple"
+  },
+  {
+    "id": "au-revoir",
+    "question": "au revoir",
+    "reponse_attendue_contient": ["revoir"],
+    "evenement_reference": null,
+    "ground_truth": "Message d'au revoir",
+    "type": "message_simple"
+  },
+  {
+    "id": "aucun-resultat",
+    "question": "Compétition de ski nautique en Antarctique le 32 février",
+    "reponse_attendue_contient": ["pas trouvé", "correspondant"],
+    "evenement_reference": null,
+    "ground_truth": "Aucun résultat",
+    "type": "no_result"
+  },
+  {
+    "id": "question-vide",
+    "question": "   ",
+    "status_code": 400,
+    "evenement_reference": null,
+    "type": "erreur"
+  }
+]

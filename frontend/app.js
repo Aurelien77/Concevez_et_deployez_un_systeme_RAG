@@ -172,7 +172,7 @@ form.addEventListener("submit", async (e) => {
         historique: historique.slice(-6)
       }),
 
-      signal: AbortSignal.timeout(120000)
+      signal: AbortSignal.timeout(600000)
     });
 
     if (!res.ok) throw new Error("Erreur API");

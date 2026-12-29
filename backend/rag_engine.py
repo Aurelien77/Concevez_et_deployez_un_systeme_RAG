@@ -6,12 +6,13 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_mistralai import MistralAIEmbeddings
 from langchain_community.vectorstores import FAISS
 from typing import Callable, Optional
+from backend.config import EMBEDDING_MODEL
 
 # Charger le .env depuis le dossier backend
 load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
 
 def rebuild_index(
-    json_path: str = "data/evenements_preprocessed.json",
+    json_path: str = "data/evenements_clean.json",
     index_path: str = "vector_db/faiss_index",
     progress_callback: Optional[Callable[[int, str], None]] = None,
     batch_size: int = 100
@@ -26,7 +27,12 @@ def rebuild_index(
         raise ValueError("Clé API Mistral manquante dans le fichier .env")
 
     update(5, "Chargement des données...")
-    df = pd.read_json(json_path)
+    # Les valeurs manquantes deviennent "" au lieu de NaN
+    df = pd.read_json(json_path).fillna("")
+    # On écarte les événements sans texte à vectoriser
+    df = df[df["texte_pour_embedding"].str.strip() != ""]
+    if df.empty:
+        raise ValueError("Aucun événement à indexer")
     update(10, f"{len(df)} événements chargés")
 
     documents = [
@@ -53,7 +59,7 @@ def rebuild_index(
 
     update(25, "Chargement du modèle d'embedding Mistral...")
     embeddings = MistralAIEmbeddings(
-        model="mistral-embed",
+        model=EMBEDDING_MODEL,
         mistral_api_key=api_key
     )
 
@@ -83,7 +89,7 @@ def rebuild_index(
 def load_vectorstore(index_path: str = "vector_db/faiss_index"):
     api_key = os.getenv("MISTRAL_API_KEY")
     embeddings = MistralAIEmbeddings(
-        model="mistral-embed",
+        model=EMBEDDING_MODEL,
         mistral_api_key=api_key
     )
     return FAISS.load_local(

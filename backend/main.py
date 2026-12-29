@@ -2,16 +2,32 @@ from fastapi import FastAPI, Header, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
 from langchain_community.llms import Ollama
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnablePassthrough
 from langchain_core.output_parsers import StrOutputParser
 from backend.rag_engine import load_vectorstore, rebuild_index
 from datetime import datetime
+from backend.modeles import QuestionRequest, AnswerResponse
 import threading
 import os
 import re
+
+from backend.config import (
+    LLM_MODEL,
+    LLM_BASE_URL,
+    LLM_TEMPERATURE,
+    LLM_TOP_P,
+    LLM_NUM_PREDICT,
+    EMBEDDING_MODEL,
+    SCORE_THRESHOLD,
+    K_RESULTS,
+    MAX_RESPONSE_LENGTH,
+    REBUILD_API_KEY,
+    INDEX_PATH,
+    DATA_PATH,
+    PROMPT_TEMPLATE,
+)
 
 app = FastAPI(title="API RAG Puls-Events", version="1.0")
 
@@ -28,10 +44,6 @@ frontend_path = os.path.join(os.path.dirname(__file__), "..", "frontend")
 if os.path.exists(frontend_path):
     app.mount("/static", StaticFiles(directory=frontend_path), name="static")
 
-REBUILD_API_KEY = "changeme"
-SCORE_THRESHOLD = 0.2
-MAX_RESPONSE_LENGTH = 800
-
 rebuild_status = {
     "running": False,
     "progress": 0,
@@ -43,10 +55,10 @@ status_lock = threading.Lock()
 # === Chargement RAG ===
 print("Chargement de l'index FAISS...")
 try:
-    vectorstore = load_vectorstore(index_path="./vector_db/faiss_index")
+    vectorstore = load_vectorstore(index_path=INDEX_PATH)
     retriever = vectorstore.as_retriever(
         search_type="similarity_score_threshold",
-        search_kwargs={"k": 6, "score_threshold": SCORE_THRESHOLD}
+        search_kwargs={"k": K_RESULTS, "score_threshold": SCORE_THRESHOLD}
     )
 except Exception as e:
     print(f"Erreur chargement vectorstore : {e}")
@@ -55,40 +67,22 @@ except Exception as e:
 
 # === LLM ===
 llm = Ollama(
-    model="gemma2:9b",
-    base_url="http://localhost:11434",
-    num_predict=3000,
-    temperature=0.2,
-    top_p=0.9
+    model=LLM_MODEL,
+    base_url=LLM_BASE_URL,
+    num_predict=LLM_NUM_PREDICT,
+    temperature=LLM_TEMPERATURE,
+    top_p=LLM_TOP_P
 )
 
-# === Prompt optimisé ===
-prompt = ChatPromptTemplate.from_template("""
-Tu es un assistant spécialisé dans les événements culturels.
+# === Prompt ===
+prompt = ChatPromptTemplate.from_template(PROMPT_TEMPLATE)
 
-Voici les événements trouvés :
-
-{context}
-
-Question de l'utilisateur : {question}
-
-Instructions :
-- Réponds uniquement à partir des événements ci-dessus.
-- Si l'utilisateur demande une liste, présente les événements clairement (titre, lieu, date).
-- Si une date est précisée, mentionne-la.
-- Si aucune date n'est indiquée, écris "date non précisée".
-- Sois clair, structuré et concis.
-- Si aucun événement ne correspond, réponds simplement : "Je n'ai pas trouvé d'événement correspondant."
-""")
-
-
-
+# === Formatage ===
 def format_date(date_str: str) -> str:
     """Formate une date ISO en format lisible."""
     if not date_str or str(date_str).strip().lower() in ["", "nan", "none", "null"]:
         return "non précisée"
     try:
-        # Nettoie le Z et les formats ISO
         date_str = str(date_str).replace("Z", "+00:00").strip()
         dt = datetime.fromisoformat(date_str)
         return dt.strftime("%d/%m/%Y à %Hh%M")
@@ -97,7 +91,11 @@ def format_date(date_str: str) -> str:
 
 
 def format_docs(docs):
-    """Formate les documents avec titre, lieu, date, etc."""
+    """
+    Formate les documents récupérés par FAISS pour les envoyer au LLM.
+    Extrait les métadonnées (titre, ville, lieu, date) et les structure
+    en blocs de texte lisibles.
+    """
     if not docs:
         return "Aucun événement trouvé."
 
@@ -109,7 +107,6 @@ def format_docs(docs):
         lieu = meta.get("lieu", "")
         date_brute = meta.get("date", "")
 
-        # Formatage de la date
         date_formatee = format_date(date_brute)
         date_info = f"Date : {date_formatee}"
 
@@ -119,34 +116,35 @@ def format_docs(docs):
         if lieu:
             bloc += f"\n   Lieu : {lieu}"
         bloc += f"\n   {date_info}"
-        bloc += f"\n   Extrait : {doc.page_content[:280].strip()}..."
+        bloc += f"\n   Extrait : {doc.page_content.strip()}"
 
         formatted.append(bloc)
 
     return "\n\n".join(formatted)
-# === Chaîne RAG ===
+
+# === Chaînes RAG ===
+# Génération seule : le contexte est fourni par l'appelant
+generation_chain = prompt | llm | StrOutputParser()
+
 def get_rag_chain():
+    """Chaîne complète (recherche + génération)."""
     if retriever is None:
         return None
     return (
         {"context": retriever | format_docs, "question": RunnablePassthrough()}
-        | prompt
-        | llm
-        | StrOutputParser()
+        | generation_chain
     )
 
 rag_chain = get_rag_chain()
 
 # === Messages simples ===
 SIMPLE_PATTERNS = [
-    r"^(bonjour|Bonjour|salut|hello|Hello|hey|coucou|Coucou)\b",
-    r"^(merci|Merci|thank|thanks)\b",
+    r"^(bonjour|salut|hello|hey|coucou)\b",
+    r"^(merci|thank|thanks)\b",
     r"^(ok|okay|d'accord|dac)\b",
     r"^(au revoir|bye|ciao)\b",
     r"^(ça va|comment vas)\b",
-    r"^(test|Test)\b",
-    
-
+    r"^(test)\b",
 ]
 
 def est_message_simple(texte: str):
@@ -166,13 +164,8 @@ def clean_response(texte: str) -> str:
     if not texte or not texte.strip():
         return "Je n'ai pas trouvé d'événement correspondant."
 
-    # Nettoyage des préfixes classiques
     texte = re.sub(r"(?i)(system:|réponse\s*:|answer\s*:)", "", texte).strip()
-
-    # Supprime les ** (Markdown)
     texte = re.sub(r"\*\*", "", texte)
-
-    # Nettoie les sauts de ligne multiples
     texte = re.sub(r"\n\s*\n", "\n", texte)
 
     if len(texte) > MAX_RESPONSE_LENGTH:
@@ -181,51 +174,81 @@ def clean_response(texte: str) -> str:
     return texte
 
 # === Logs de recherche ===
-def build_search_logs(question: str, docs):
-    logs = [
-        f"Question : {question}",
-        f"Seuil de score : {SCORE_THRESHOLD}",
-        f"Documents trouvés : {len(docs)}"
-    ]
+def build_search_logs(question: str, docs, context: str):
+    """Logs détaillés du processus RAG."""
+    logs = []
+    
+    logs.append("=" * 50)
+    logs.append("QUESTION REÇUE")
+    logs.append("=" * 50)
+    logs.append(f"Question : {question}")
+    logs.append(f"Longueur : {len(question)} caractères")
+    logs.append("")
+    
+    logs.append("=" * 50)
+    logs.append("RECHERCHE DANS FAISS")
+    logs.append("=" * 50)
+    logs.append(f"Index : {INDEX_PATH}")
+    logs.append(f"Modèle embedding : {EMBEDDING_MODEL}")
+    logs.append(f"Paramètre K : {K_RESULTS}")
+    logs.append(f"Seuil de score : {SCORE_THRESHOLD}")
+    logs.append(f"Documents trouvés : {len(docs)}")
+    logs.append("")
+    
+    logs.append("=" * 50)
+    logs.append("DOCUMENTS RÉCUPÉRÉS")
+    logs.append("=" * 50)
     for i, doc in enumerate(docs, 1):
         meta = doc.metadata
-        titre = meta.get("titre", "?")[:50]
+        titre = meta.get("titre", "?")[:40]
         ville = meta.get("ville", "")
         score = getattr(doc, "score", None)
-        score_str = f" — score: {score:.3f}" if score else ""
+        score_str = f" | score: {score:.3f}" if score else ""
         logs.append(f"[{i}] {titre} ({ville}){score_str}")
-        logs.append(f"    → {doc.page_content[:120].replace(chr(10), ' ')}...")
+        logs.append(f"    Taille : {len(doc.page_content)} caractères")
+    logs.append("")
+    
+    logs.append("=" * 50)
+    logs.append("CONTEXTE GÉNÉRÉ")
+    logs.append("=" * 50)
+    logs.append(f"Taille du contexte : {len(context)} caractères")
+    logs.append(f"Nombre de tokens estimé : ~{len(context) // 4}")
+    logs.append("")
+    
+    logs.append("=" * 50)
+    logs.append("GÉNÉRATION LLM")
+    logs.append("=" * 50)
+    logs.append(f"Modèle : {LLM_MODEL}")
+    logs.append(f"URL : {LLM_BASE_URL}")
+    logs.append(f"Température : {LLM_TEMPERATURE}")
+    logs.append(f"Max tokens : {LLM_NUM_PREDICT}")
+    logs.append("")
+    
     return logs
 
-# === Modèles ===
-class QuestionRequest(BaseModel):
-    question: str
-
-class AnswerResponse(BaseModel):
-    question: str
-    reponse: str
-    logs: list[str] = []
-
 # === Endpoint principal ===
-
-
 @app.post("/ask", response_model=AnswerResponse)
 def ask_question(request: QuestionRequest):
     if not request.question or not request.question.strip():
         raise HTTPException(status_code=400, detail="La question ne peut pas être vide")
 
     question = request.question.strip()
+    
+    print("\n" + "=" * 60)
+    print(f"NOUVELLE REQUÊTE : {question[:50]}...")
+    print("=" * 60)
 
-    # Messages simples → pas de recherche
     est_simple, reponse_simple = est_message_simple(question)
     if est_simple:
+        print("Message simple détecté — pas de recherche RAG")
         return AnswerResponse(
             question=question,
             reponse=reponse_simple,
             logs=["Message simple détecté — pas de recherche."]
         )
 
-    if rag_chain is None or retriever is None:
+    if retriever is None:
+        print("Retriever non disponible")
         return AnswerResponse(
             question=question,
             reponse="Je n'ai pas trouvé d'événement correspondant.",
@@ -233,21 +256,34 @@ def ask_question(request: QuestionRequest):
         )
 
     try:
+        print("Recherche dans FAISS...")
         docs = retriever.invoke(question)
-        search_logs = build_search_logs(question, docs)
-
-        raw_response = rag_chain.invoke(question)
+        print(f"   → {len(docs)} documents trouvés")
+        
+        print("Formatage du contexte...")
+        context = format_docs(docs)
+        print(f"   → Contexte : {len(context)} caractères")
+        
+        print(f"Génération avec {LLM_MODEL}...")
+        raw_response = generation_chain.invoke(
+            {"context": context, "question": question}
+        )
+        print(f"   → Réponse générée : {len(raw_response)} caractères")
+        
         reponse = clean_response(raw_response)
+        print(f"Réponse finale : {len(reponse)} caractères")
+        
+        search_logs = build_search_logs(question, docs, context)
+        
     except Exception as e:
         print(f"Erreur RAG : {e}")
         reponse = "Je n'ai pas trouvé d'événement correspondant."
         search_logs = [f"Erreur pendant la recherche : {str(e)}"]
 
+    print("=" * 60 + "\n")
     return AnswerResponse(question=question, reponse=reponse, logs=search_logs)
 
 # === Endpoints de debug ===
-
-
 @app.get("/debug/{question}")
 def debug_retrieval(question: str):
     if retriever is None:
@@ -292,17 +328,24 @@ def rebuild(background_tasks: BackgroundTasks, x_api_key: str = Header(None)):
         rebuild_status["error"] = None
 
     def do_rebuild():
+        global vectorstore, retriever, rag_chain
         try:
             def progress(p, m):
                 with status_lock:
                     rebuild_status["progress"] = p
                     rebuild_status["message"] = m
 
-            rebuild_index(
-                json_path="./data/events.json",
-                index_path="./vector_db/faiss_index",
+            vectorstore = rebuild_index(
+                json_path=DATA_PATH,
+                index_path=INDEX_PATH,
                 progress_callback=progress
             )
+            # Recharge le nouvel index en mémoire sans redémarrer l'API
+            retriever = vectorstore.as_retriever(
+                search_type="similarity_score_threshold",
+                search_kwargs={"k": K_RESULTS, "score_threshold": SCORE_THRESHOLD}
+            )
+            rag_chain = get_rag_chain()
             with status_lock:
                 rebuild_status["message"] = "Terminé"
                 rebuild_status["progress"] = 100
@@ -322,7 +365,7 @@ def rebuild_status_endpoint():
     with status_lock:
         return rebuild_status.copy()
 
-    # Ajout de la route health
+# === Health ===
 @app.get("/health")
 def health_check():
     """Vérifie l'état de l'API et de ses dépendances."""
@@ -334,7 +377,6 @@ def health_check():
         "rag_chain": rag_chain is not None,
     }
     
-    # Vérifie la connexion à Ollama
     try:
         import requests
         resp = requests.get("http://localhost:11434/api/tags", timeout=5)
@@ -342,18 +384,39 @@ def health_check():
     except Exception:
         status["ollama"] = False
     
-    # Nombre de documents si vectorstore disponible
     if vectorstore is not None:
         try:
             status["nb_documents"] = vectorstore.index.ntotal
         except Exception:
             status["nb_documents"] = "inconnu"
     
-    # Statut global
     if not status["vectorstore"] or not status["ollama"]:
         status["status"] = "degraded"
     
     return status
+
+# === Metadata ===
+@app.get("/metadata", tags=["Monitoring"])
+def get_metadata():
+    """Métadonnées techniques de l'API et de l'index."""
+    nb_docs = 0
+    if vectorstore is not None:
+        try:
+            nb_docs = vectorstore.index.ntotal
+        except Exception:
+            nb_docs = "inconnu"
+
+    return {
+        "api_version": "1.0",
+        "modele_llm": LLM_MODEL,
+        "modele_embedding": EMBEDDING_MODEL,
+        "score_threshold": SCORE_THRESHOLD,
+        "k": K_RESULTS,
+        "nb_documents_indexes": nb_docs,
+        "index_path": INDEX_PATH,
+        "endpoints": ["/ask", "/rebuild", "/metadata", "/health"]
+    }
+
 # === Frontend ===
 @app.get("/")
 def serve_frontend():

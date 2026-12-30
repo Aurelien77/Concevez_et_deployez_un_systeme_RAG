@@ -50,8 +50,8 @@ def rebuild_index(
 
     update(15, "Découpage en chunks...")
     text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=800,
-        chunk_overlap=100
+        chunk_size=2000,
+        chunk_overlap=200
     )
     chunks = text_splitter.split_documents(documents)
     total_chunks = len(chunks)

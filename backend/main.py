@@ -9,6 +9,7 @@ from langchain_core.output_parsers import StrOutputParser
 from backend.rag_engine import load_vectorstore, rebuild_index
 from datetime import datetime
 from backend.modeles import QuestionRequest, AnswerResponse
+import requests
 import threading
 import os
 import re
@@ -19,11 +20,13 @@ from backend.config import (
     LLM_TEMPERATURE,
     LLM_TOP_P,
     LLM_NUM_PREDICT,
+    LLM_NUM_CTX,
     EMBEDDING_MODEL,
     SCORE_THRESHOLD,
     K_RESULTS,
     MAX_RESPONSE_LENGTH,
     REBUILD_API_KEY,
+    DEBUG,
     INDEX_PATH,
     DATA_PATH,
     PROMPT_TEMPLATE,
@@ -70,6 +73,7 @@ llm = Ollama(
     model=LLM_MODEL,
     base_url=LLM_BASE_URL,
     num_predict=LLM_NUM_PREDICT,
+    num_ctx=LLM_NUM_CTX,
     temperature=LLM_TEMPERATURE,
     top_p=LLM_TOP_P
 )
@@ -249,16 +253,20 @@ def ask_question(request: QuestionRequest):
 
     if retriever is None:
         print("Retriever non disponible")
-        return AnswerResponse(
-            question=question,
-            reponse="Je n'ai pas trouvé d'événement correspondant.",
-            logs=["Retriever non disponible."]
-        )
+        raise HTTPException(status_code=503, detail="Recherche indisponible")
 
     try:
         print("Recherche dans FAISS...")
         docs = retriever.invoke(question)
         print(f"   → {len(docs)} documents trouvés")
+
+        # Rien au-dessus du seuil : on n'appelle pas le LLM
+        if not docs:
+            return AnswerResponse(
+                question=question,
+                reponse="Je n'ai pas trouvé d'événement correspondant.",
+                logs=["Aucun document au-dessus du seuil."]
+            )
         
         print("Formatage du contexte...")
         context = format_docs(docs)
@@ -277,8 +285,7 @@ def ask_question(request: QuestionRequest):
         
     except Exception as e:
         print(f"Erreur RAG : {e}")
-        reponse = "Je n'ai pas trouvé d'événement correspondant."
-        search_logs = [f"Erreur pendant la recherche : {str(e)}"]
+        raise HTTPException(status_code=503, detail="Génération indisponible")
 
     print("=" * 60 + "\n")
     return AnswerResponse(question=question, reponse=reponse, logs=search_logs)
@@ -286,6 +293,8 @@ def ask_question(request: QuestionRequest):
 # === Endpoints de debug ===
 @app.get("/debug/{question}")
 def debug_retrieval(question: str):
+    if not DEBUG:
+        raise HTTPException(status_code=404)
     if retriever is None:
         return {"error": "Retriever non disponible"}
     docs = retriever.invoke(question)
@@ -305,6 +314,8 @@ def debug_retrieval(question: str):
 
 @app.get("/debug-raw/{question}")
 def debug_raw(question: str):
+    if not DEBUG:
+        raise HTTPException(status_code=404)
     if rag_chain is None:
         return {"error": "Chaîne non disponible"}
     raw = rag_chain.invoke(question)
@@ -378,8 +389,7 @@ def health_check():
     }
     
     try:
-        import requests
-        resp = requests.get("http://localhost:11434/api/tags", timeout=5)
+        resp = requests.get(f"{LLM_BASE_URL}/api/tags", timeout=5)
         status["ollama"] = resp.status_code == 200
     except Exception:
         status["ollama"] = False

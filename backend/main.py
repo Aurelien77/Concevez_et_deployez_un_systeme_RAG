@@ -230,8 +230,11 @@ def build_search_logs(question: str, docs, context: str):
     
     return logs
 
+class AnswerWithImages(AnswerResponse):
+    evenements: list[dict] = []
+
 # === Endpoint principal ===
-@app.post("/ask", response_model=AnswerResponse)
+@app.post("/ask", response_model=AnswerWithImages)
 def ask_question(request: QuestionRequest):
     if not request.question or not request.question.strip():
         raise HTTPException(status_code=400, detail="La question ne peut pas être vide")
@@ -288,7 +291,18 @@ def ask_question(request: QuestionRequest):
         raise HTTPException(status_code=503, detail="Génération indisponible")
 
     print("=" * 60 + "\n")
-    return AnswerResponse(question=question, reponse=reponse, logs=search_logs)
+    # Une seule vignette par événement, même s'il a plusieurs chunks
+    evenements = {
+        d.metadata.get("titre"): {
+            "titre": d.metadata.get("titre"),
+            "image": d.metadata.get("image", ""),
+        }
+        for d in docs
+    }
+    return AnswerWithImages(
+        question=question, reponse=reponse, logs=search_logs,
+        evenements=list(evenements.values()),
+    )
 
 # === Endpoints de debug ===
 @app.get("/debug/{question}")

@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
 
 # === LLM ===
-LLM_MODEL = "gemma2:9b"
+LLM_MODEL = "gemma2:2b"
 LLM_BASE_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
 LLM_TEMPERATURE = 0.2
 LLM_TOP_P = 0.9
@@ -45,9 +45,15 @@ Question de l'utilisateur : {question}
 
 Instructions :
 - Réponds uniquement à partir des événements ci-dessus.
-- Si l'utilisateur demande une liste, présente les événements clairement (titre, lieu, date).
-- Si une date est précisée, mentionne-la.
-- Si aucune date n'est indiquée, écris "date non précisée".
+- Présente chaque événement une seule fois, exactement sous cette forme, avec une ligne vide entre deux événements :
+• Titre (Ville)
+  Lieu : ...
+  Date : ...
+- Utilise le titre, la ville, le lieu et la date indiqués en tête de chaque événement.
+- N'ajoute les programmes détaillés que si la question le demande explicitement
+- N'ajoute pas d'autres dates, ni d'astérisques.
+- Les images sont affichées automatiquement : n'en parle pas.
 - Sois clair, structuré et concis : moins de 800 caractères.
 - Si aucun événement ne correspond, réponds simplement : "Je n'ai pas trouvé d'événement correspondant."
+- Ne présente chaque événement qu'une seule fois, sans les numéros [1], [2] ni le mot « Extrait ».
 """

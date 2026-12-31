@@ -37,6 +37,37 @@ function addMessage(text, isUser = false) {
   chatWindow.scrollTop = chatWindow.scrollHeight;
 }
 
+// Affiche les images des événements trouvés
+function addImages(evenements) {
+  const avecImage = evenements.filter(ev => /^https?:\/\//i.test(ev.image || ""));
+  if (avecImage.length === 0) return;
+
+  const gallery = document.createElement("div");
+  gallery.className = "gallery";
+
+  avecImage.forEach(ev => {
+    const link = document.createElement("a");
+    link.href = ev.image;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+
+    const img = document.createElement("img");
+    img.alt = ev.titre || "Événement";
+    img.onload = () => { chatWindow.scrollTop = chatWindow.scrollHeight; };
+    img.onerror = () => link.remove();  // lien mort : on retire la vignette
+    img.src = ev.image;
+
+    const caption = document.createElement("span");
+    caption.textContent = ev.titre || "";
+
+    link.append(img, caption);
+    gallery.appendChild(link);
+  });
+
+  chatWindow.appendChild(gallery);
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
 function setLoading(loading) {
   sendBtn.disabled = loading;
   input.disabled = loading;
@@ -191,6 +222,7 @@ form.addEventListener("submit", async (e) => {
     const data = await res.json();
     showSearchLogs(data.logs || []);
     addMessage(data.reponse || "Aucune réponse.");
+    addImages(data.evenements || []);
 
     historique.push({ role: "assistant", content: data.reponse });
 

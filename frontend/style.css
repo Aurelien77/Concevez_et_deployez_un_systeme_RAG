@@ -299,6 +299,44 @@ footer {
 .close:hover {
   color: white;
 }
+
+/* Galerie des images d'événements */
+.gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  flex-shrink: 0;
+  margin-left: 48px; 
+  animation: fadeIn 0.3s ease;
+}
+
+.gallery a {
+  width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-dim);
+  text-decoration: none;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.gallery img {
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  transition: border-color 0.2s;
+}
+
+.gallery a:hover {
+  color: var(--text);
+}
+
+.gallery a:hover img {
+  border-color: var(--accent);
+}
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.5; }

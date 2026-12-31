@@ -39,19 +39,30 @@ def rebuild_index(
         Document(
             page_content=row["texte_pour_embedding"],
             metadata={
+                "id": int(i),
                 "titre": row.get("Titre", ""),
                 "ville": row.get("Ville", ""),
                 "lieu": row.get("Nom du lieu", ""),
-                "date": str(row.get("Première date - Début", ""))
+                "departement": row.get("Département", ""),
+                "date": str(row.get("Première date - Début", "")),
+                "date_fin": str(row.get("Dernière date - Fin", "")),
+                "image": row.get("Image", ""),
+                "credits_image": row.get("Crédits image", ""),
+                "age_min": row.get("Age minimum", ""),
+                "age_max": row.get("Age maximum", ""),
+                "accessibilite": row.get("Accessibilité", ""),
+                "inscription": row.get("Registration", ""),
+                "site_web": row.get("Site web du lieu", ""),
+                "telephone": row.get("Téléphone du lieu", ""),
             }
         )
-        for _, row in df.iterrows()
+        for i, row in df.iterrows()
     ]
 
     update(15, "Découpage en chunks...")
     text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=800,
-        chunk_overlap=100
+        chunk_size=2000,
+        chunk_overlap=200
     )
     chunks = text_splitter.split_documents(documents)
     total_chunks = len(chunks)

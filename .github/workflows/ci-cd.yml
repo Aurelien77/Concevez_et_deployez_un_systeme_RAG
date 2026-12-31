@@ -53,6 +53,7 @@ jobs:
         env:
           PYTHONPATH: .
           REBUILD_API_KEY: cle-de-test
+          DEBUG: "true"
         run: |
           pytest tests/ -v -m "not integration" \
             --junitxml=test-results.xml \
@@ -77,13 +78,13 @@ jobs:
         uses: EnricoMi/publish-unit-test-result-action@v2
         with:
           files: test-results.xml
-      - name: Publish coverage to Codecov
+          check_name: Tests backend
+          comment_title: Tests backend
+      - name: Afficher la couverture en %
         if: always()
-        uses: codecov/codecov-action@v4
-        with:
-          files: coverage.xml
-          flags: backend
-          fail_ci_if_error: false
+        run: |
+          echo "## Couverture du code backend" >> $GITHUB_STEP_SUMMARY
+          coverage report --format=markdown >> $GITHUB_STEP_SUMMARY
 
   test-frontend:
     needs: read-config
@@ -112,6 +113,8 @@ jobs:
         uses: EnricoMi/publish-unit-test-result-action@v2
         with:
           files: frontend-test-results.xml
+          check_name: Tests frontend
+          comment_title: Tests frontend
 
   create-artifact:
     needs: [read-config, test-backend]

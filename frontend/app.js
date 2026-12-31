@@ -1,4 +1,4 @@
-const API_URL = "http://localhost:8000/ask";
+const API_URL = "/ask";
 
 const form = document.getElementById("chatForm");
 const input = document.getElementById("questionInput");
@@ -21,12 +21,50 @@ function addMessage(text, isUser = false) {
   const msg = document.createElement("div");
   msg.className = `message ${isUser ? "user" : "bot"}`;
 
+  // Échappe le HTML pour qu'il s'affiche comme du texte
+  const safeText = String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/\n/g, "<br>");
+
   msg.innerHTML = `
     <div class="avatar">${isUser ? "Vous" : "AI"}</div>
-    <div class="bubble">${text.replace(/\n/g, "<br>")}</div>
+    <div class="bubble">${safeText}</div>
   `;
 
   chatWindow.appendChild(msg);
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+// Affiche les images des événements trouvés
+function addImages(evenements) {
+  const avecImage = evenements.filter(ev => /^https?:\/\//i.test(ev.image || ""));
+  if (avecImage.length === 0) return;
+
+  const gallery = document.createElement("div");
+  gallery.className = "gallery";
+
+  avecImage.forEach(ev => {
+    const link = document.createElement("a");
+    link.href = ev.image;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+
+    const img = document.createElement("img");
+    img.alt = ev.titre || "Événement";
+    img.onload = () => { chatWindow.scrollTop = chatWindow.scrollHeight; };
+    img.onerror = () => link.remove();  // lien mort : on retire la vignette
+    img.src = ev.image;
+
+    const caption = document.createElement("span");
+    caption.textContent = ev.titre || "";
+
+    link.append(img, caption);
+    gallery.appendChild(link);
+  });
+
+  chatWindow.appendChild(gallery);
   chatWindow.scrollTop = chatWindow.scrollHeight;
 }
 
@@ -167,7 +205,7 @@ form.addEventListener("submit", async (e) => {
     const res = await fetch(API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ 
+      body: JSON.stringify({
         question,
         historique: historique.slice(-6)
       }),
@@ -175,19 +213,31 @@ form.addEventListener("submit", async (e) => {
       signal: AbortSignal.timeout(600000)
     });
 
-    if (!res.ok) throw new Error("Erreur API");
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      const detail = typeof body.detail === "string" ? body.detail : "Erreur API";
+      throw new Error(`${detail} (HTTP ${res.status})`);
+    }
 
     const data = await res.json();
     showSearchLogs(data.logs || []);
     addMessage(data.reponse || "Aucune réponse.");
+    addImages(data.evenements || []);
 
     historique.push({ role: "assistant", content: data.reponse });
 
     hideSearchLogs();
   } catch (err) {
-    stopThinkingPhases();
-    showSearchLogs(["Erreur de connexion à l'API"]);
-    addMessage("Erreur de connexion à l'API. Vérifiez que le serveur est lancé.");
+    let message;
+    if (err.name === "TimeoutError") {
+      message = "La génération a dépassé 10 minutes.";
+    } else if (err instanceof TypeError) {
+      message = "Impossible de joindre le serveur.";
+    } else {
+      message = err.message;
+    }
+    showSearchLogs([message]);
+    addMessage(message);
     console.error(err);
   } finally {
     setLoading(false);
